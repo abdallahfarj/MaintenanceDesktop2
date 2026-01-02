@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Electromechanical Maintenance System</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
+
+<style>
+body{margin:0;font-family:Segoe UI;background:#e7e7e7}
+.hidden{display:none}
+
+/* TOP BAR */
+.topbar{
+ position:fixed;top:0;left:0;width:100%;z-index:100;
+ background:#e7e7e7;
+ text-align:center;
+ padding:15px 0;
+ box-shadow:0 6px 14px rgba(0,0,0,.15);
+}
+.topbar h1{margin:0;font-size:22px}
+.topbar span{font-size:13px;color:#666}
+#clock{position:absolute;right:20px;top:20px;font-size:13px}
+
+/* SPLASH */
+#splash{
+ position:fixed;inset:0;z-index:200;
+ display:flex;align-items:center;justify-content:center;
+ background:#e7e7e7;
+}
+.splash-box{
+ padding:50px;border-radius:30px;
+ box-shadow:20px 20px 40px #cfcfcf,-20px -20px 40px #fff;
+ text-align:center;
+}
+
+/* MAIN */
+.app{padding-top:120px}
+.grid{
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(260px,1fr));
+ gap:30px;padding:40px
+}
+.card{
+ padding:30px;border-radius:30px;cursor:pointer;
+ box-shadow:14px 14px 28px #cfcfcf,-14px -14px 28px #fff;
+ transition:.3s;text-align:center;font-size:18px
+}
+.card:hover{transform:scale(1.05)}
+
+/* OVERLAY */
+.overlay{
+ position:fixed;inset:0;z-index:300;
+ background:rgba(0,0,0,.4);
+ display:none;align-items:center;justify-content:center
+}
+.overlay.active{display:flex}
+.box{
+ background:#e7e7e7;border-radius:30px;
+ width:95%;max-width:1400px;
+ max-height:90%;overflow:auto;
+ padding:30px
+}
+
+/* ELEMENTS */
+input,button{
+ padding:10px;border:none;border-radius:14px;margin:5px
+}
+input{
+ width:95%;
+ background:#e7e7e7;
+ box-shadow:inset 4px 4px 8px #cfcfcf,inset -4px -4px 8px #fff
+}
+button{
+ cursor:pointer;
+ box-shadow:6px 6px 12px #cfcfcf,-6px -6px 12px #fff
+}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+th,td{padding:10px;border-bottom:1px solid #ccc;text-align:center}
+th{background:#f3f3f3}
+.file{color:#005bbb;cursor:pointer}
+</style>
+</head>
+
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+ <h1>King Hussein International Airport</h1>
+ <span>Electromechanical Department</span>
+ <div id="clock"></div>
+</div>
+
+<!-- SPLASH -->
+<div id="splash">
+ <div class="splash-box">
+  <h2>Welcome</h2>
+  <p>Electromechanical Maintenance System</p>
+ </div>
+</div>
+
+<!-- APP -->
+<div id="app" class="app hidden">
+ <div class="grid">
+  <div class="card" onclick="openModule('equipment')">⚙️ Equipment & Preventive</div>
+  <div class="card" onclick="openModule('corrective')">🔧 Corrective Maintenance</div>
+  <div class="card" onclick="openModule('inspection')">🔍 Inspection</div>
+ </div>
+</div>
+
+<!-- OVERLAY -->
+<div class="overlay" id="overlay">
+<div class="box">
+ <button onclick="closeModule()">✖ Close</button>
+ <button onclick="addForm()">➕ Add</button>
+ <button onclick="exportPDF()">📄 PDF</button>
+ <input placeholder="Search..." onkeyup="search(this.value)">
+ <div id="content"></div>
+</div>
+</div>
+
+<script>
+/* CLOCK */
+setInterval(()=>clock.innerText=new Date().toLocaleString(),1000);
+
+/* SPLASH */
+setTimeout(()=>{
+ splash.style.display="none";
+ app.classList.remove("hidden");
+},5000);
+
+/* DATA */
+const schemas={
+ equipment:["Asset ID","Name","System","Location","Status","Next PM"],
+ corrective:["WO","Equipment","Failure","Action","Status"],
+ inspection:["ID","Area","Result","Inspector","Date"]
+};
+
+let current="";
+let db=JSON.parse(localStorage.getItem("EM_DB"))||{
+ equipment:[],corrective:[],inspection:[]
+};
+
+function saveDB(){localStorage.setItem("EM_DB",JSON.stringify(db))}
+
+/* MODULE */
+function openModule(m){
+ current=m;
+ render();
+ overlay.classList.add("active");
+}
+function closeModule(){overlay.classList.remove("active")}
+
+/* TABLE */
+function render(list=db[current]){
+ let html="<table><tr>";
+ schemas[current].forEach(h=>html+=`<th>${h}</th>`);
+ html+="<th>Files</th><th>Action</th></tr>";
+ list.forEach((r,i)=>{
+  html+="<tr>";
+  schemas[current].forEach(h=>html+=`<td>${r[h]||""}</td>`);
+  html+=`<td>${(r.files||[]).map(f=>`<div class="file" onclick="openFile('${f.data}')">${f.name}</div>`).join("")}</td>`;
+  html+=`<td><button onclick="del(${i})">🗑️</button></td></tr>`;
+ });
+ html+="</table>";
+ content.innerHTML=html;
+}
+
+/* FORM */
+function addForm(){
+ let html="<h3>New Record</h3>";
+ schemas[current].forEach(f=>html+=`${f}<input id="${f}">`);
+ html+=`Attachments<input type="file" id="files" multiple>
+ <button onclick="save()">Save</button>`;
+ content.innerHTML=html;
+}
+
+function save(){
+ let obj={};
+ schemas[current].forEach(f=>obj[f]=document.getElementById(f).value);
+ obj.files=[];
+ [...files.files].forEach(file=>{
+  let r=new FileReader();
+  r.onload=()=>obj.files.push({name:file.name,data:r.result});
+  r.readAsDataURL(file);
+ });
+ db[current].push(obj);
+ saveDB();
+ render();
+}
+
+function del(i){
+ if(confirm("Delete record?")){
+  db[current].splice(i,1);
+  saveDB();
+  render();
+ }
+}
+
+/* SEARCH */
+function search(v){
+ render(db[current].filter(r=>
+  Object.values(r).join("").toLowerCase().includes(v.toLowerCase())
+ ));
+}
+
+/* FILE VIEW */
+function openFile(d){
+ let w=window.open();
+ w.document.write(`<iframe src="${d}" style="width:100%;height:100%"></iframe>`);
+}
+
+/* PDF */
+function exportPDF(){
+ const {jsPDF}=window.jspdf;
+ let doc=new jsPDF("l","mm","a4");
+ doc.text("King Hussein International Airport",150,10,{align:"center"});
+ doc.text("Electromechanical Department",150,18,{align:"center"});
+ doc.autoTable({
+  startY:25,
+  head:[schemas[current]],
+  body:db[current].map(r=>schemas[current].map(h=>r[h]||""))
+ });
+ doc.save(current+"_Report.pdf");
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "maintenance-desktop",
+  "version": "1.0.0",
+  "description": "Maintenance Dashboard for King Hussein Airport",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^26.2.0"
+  }
+}
